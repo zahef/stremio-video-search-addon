@@ -5,41 +5,29 @@ import * as pornhub from "../src/providers/pornhub.js";
 import * as xnxx from "../src/providers/xnxx.js";
 import { createApp, parseExtra } from "../src/server.js";
 
-const PH_CATALOG_HTML = `
-<ul>
-  <li class="pcVideoListItem" data-video-vkey="ph654321abc">
-    <div class="phimage">
-      <a href="/view_video.php?viewkey=ph654321abc" title="Sample PH Video">
-        <img data-src="https://cdn.example.com/ph-thumb.jpg" alt="Sample PH Video" />
-        <var class="duration">12:34</var>
-      </a>
-    </div>
-    <div class="title"><a href="/view_video.php?viewkey=ph654321abc" title="Sample PH Video">Sample PH Video</a></div>
-    <div class="usernameWrap"><a href="/model/creator">CreatorOne</a></div>
-  </li>
-</ul>`;
+const PH_API_SEARCH = {
+  videos: [
+    {
+      video_id: "ph654321abc",
+      title: "Sample PH Video",
+      default_thumb: "https://cdn.example.com/ph-thumb.jpg",
+      duration: "12:34",
+      categories: [{ category: "HD" }],
+      tags: [{ tag_name: "Sample" }],
+    },
+  ],
+};
 
-const PH_VIDEO_HTML = `
-<html>
-  <head>
-    <meta property="og:title" content="Sample PH Video - Pornhub.com" />
-    <meta property="og:image" content="https://cdn.example.com/ph-poster.jpg" />
-    <meta property="og:description" content="Sample description" />
-  </head>
-  <body>
-    <div class="categoriesWrapper"><a href="/categories/hd">HD</a></div>
-    <script>
-      var flashvars_123 = {
-        "mediaDefinitions": [
-          {"format":"mp4","quality":"480","videoUrl":"https://cdn.example.com/480.mp4"},
-          {"format":"mp4","quality":"1080","videoUrl":"https://cdn.example.com/1080.mp4"},
-          {"format":"hls","quality":"720","videoUrl":"https://cdn.example.com/720.m3u8"}
-        ],
-        "video_title": "Sample PH Video"
-      };
-    </script>
-  </body>
-</html>`;
+const PH_API_META = {
+  video: {
+    video_id: "ph654321abc",
+    title: "Sample PH Video",
+    default_thumb: "https://cdn.example.com/ph-poster.jpg",
+    duration: "12:34",
+    categories: [{ category: "HD" }],
+    tags: [{ tag_name: "Sample" }],
+  },
+};
 
 const XN_CATALOG_HTML = `
 <div class="mozaique">
@@ -78,28 +66,34 @@ test("manifest declares both catalogs and adult hint", () => {
   assert.equal(manifest.behaviorHints.adult, true);
 });
 
-test("pornhub searchUrl and HTML parsers", () => {
+test("pornhub Webmasters JSON feed and externalUrl stream", async () => {
   assert.equal(
-    pornhub.searchUrl("summer trip", 2),
-    "https://www.pornhub.com/video/search?search=summer%20trip&page=2"
+    pornhub.apiSearchUrl("summer trip", 2),
+    "https://www.pornhub.com/webmasters/search?page=2&thumbsize=large&search=summer+trip"
   );
-  assert.equal(pornhub.searchUrl("", 1), "https://www.pornhub.com/video?page=1");
+  assert.equal(
+    pornhub.apiSearchUrl("", 1),
+    "https://www.pornhub.com/webmasters/search?page=1&thumbsize=large&ordering=mostviewed&period=weekly"
+  );
 
-  const metas = pornhub.parseCatalog(PH_CATALOG_HTML);
+  const metas = pornhub.parseApiCatalog(PH_API_SEARCH);
   assert.equal(metas.length, 1);
   assert.equal(metas[0].id, "ph:ph654321abc");
   assert.equal(metas[0].name, "Sample PH Video");
   assert.equal(metas[0].poster, "https://cdn.example.com/ph-thumb.jpg");
   assert.equal(metas[0].releaseInfo, "12:34");
+  assert.deepEqual(metas[0].genres, ["HD", "Sample"]);
 
-  const meta = pornhub.parseMeta(PH_VIDEO_HTML, "ph:ph654321abc");
+  const meta = pornhub.parseApiMeta(PH_API_META, "ph:ph654321abc");
   assert.equal(meta.name, "Sample PH Video");
-  assert.deepEqual(meta.genres, ["HD"]);
+  assert.deepEqual(meta.genres, ["HD", "Sample"]);
 
-  const streams = pornhub.parseStreams(PH_VIDEO_HTML);
-  assert.equal(streams.length, 3);
-  assert.equal(streams[0].title, "1080p (MP4)");
-  assert.equal(streams[0].url, "https://cdn.example.com/1080.mp4");
+  const streams = await pornhub.getStreams("ph:ph654321abc");
+  assert.equal(streams.length, 1);
+  assert.equal(
+    streams[0].externalUrl,
+    "https://www.pornhub.com/view_video.php?viewkey=ph654321abc"
+  );
 });
 
 test("xnxx searchUrl, ID roundtrip, and HTML parsers", () => {
@@ -153,7 +147,13 @@ test("Express server routes respond with Stremio JSON payloads", async () => {
         return { id, type: "movie", name: "PH Meta" };
       },
       async getStreams(id) {
-        return [{ name: "Pornhub", title: "1080p", url: `https://cdn/${id}.mp4` }];
+        return [
+          {
+            name: "Pornhub",
+            title: "Watch in Browser",
+            externalUrl: `https://www.pornhub.com/view_video.php?viewkey=${id.slice(3)}`,
+          },
+        ];
       },
     },
     xnxx: {
@@ -188,6 +188,14 @@ test("Express server routes respond with Stremio JSON payloads", async () => {
     assert.deepEqual(phCat.metas, [
       { id: "ph:123", type: "movie", name: "demo:32" },
     ]);
+
+    const phStream = await fetch(`${base}/stream/movie/ph:123.json`).then((r) =>
+      r.json()
+    );
+    assert.equal(
+      phStream.streams[0].externalUrl,
+      "https://www.pornhub.com/view_video.php?viewkey=123"
+    );
 
     const xnStream = await fetch(`${base}/stream/movie/xn:abc.json`).then((r) =>
       r.json()

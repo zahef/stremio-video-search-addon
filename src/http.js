@@ -31,6 +31,29 @@ export async function fetchHtml(url, { timeoutMs = 6500, headers = {} } = {}) {
   return html;
 }
 
+export async function fetchJson(url, { timeoutMs = 6500, headers = {} } = {}) {
+  const res = await fetch(url, {
+    headers: {
+      ...DEFAULT_HEADERS,
+      Accept: "application/json,text/plain,*/*",
+      ...headers,
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fetching ${url}`);
+  }
+
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Non-JSON response from ${url}`);
+  }
+}
+
 export function encodeB64Url(value) {
   return Buffer.from(value, "utf8").toString("base64url");
 }
