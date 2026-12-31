@@ -1,7 +1,6 @@
 import cors from "cors";
 import express from "express";
 import { manifest } from "./manifest.js";
-import * as pornhub from "./providers/pornhub.js";
 import * as xnxx from "./providers/xnxx.js";
 
 export function parseExtra(extraSegment = "", query = {}) {
@@ -12,7 +11,7 @@ export function parseExtra(extraSegment = "", query = {}) {
   return { search, skip };
 }
 
-export function createApp({ providers = { pornhub, xnxx } } = {}) {
+export function createApp({ providers = { xnxx } } = {}) {
   const app = express();
   app.use(cors());
 
@@ -32,14 +31,10 @@ export function createApp({ providers = { pornhub, xnxx } } = {}) {
     }
     const { search, skip } = parseExtra(extra, req.query);
     try {
-      let metas = [];
-      if (id === "ph-search") {
-        metas = await providers.pornhub.search({ query: search, skip });
-      } else if (id === "xn-search") {
-        metas = await providers.xnxx.search({ query: search, skip });
-      } else {
+      if (id !== "xn-search") {
         return res.status(404).json({ metas: [] });
       }
+      const metas = await providers.xnxx.search({ query: search, skip });
       res.setHeader("Cache-Control", "max-age=300, public");
       return res.json({ metas });
     } catch (err) {
@@ -57,14 +52,10 @@ export function createApp({ providers = { pornhub, xnxx } } = {}) {
       return res.json({ meta: null });
     }
     try {
-      let meta = null;
-      if (id.startsWith(pornhub.PREFIX)) {
-        meta = await providers.pornhub.getMeta(id);
-      } else if (id.startsWith(xnxx.PREFIX)) {
-        meta = await providers.xnxx.getMeta(id);
-      } else {
+      if (!id.startsWith(xnxx.PREFIX)) {
         return res.status(404).json({ meta: null });
       }
+      const meta = await providers.xnxx.getMeta(id);
       res.setHeader("Cache-Control", "max-age=600, public");
       return res.json({ meta });
     } catch (err) {
@@ -79,14 +70,10 @@ export function createApp({ providers = { pornhub, xnxx } } = {}) {
       return res.json({ streams: [] });
     }
     try {
-      let streams = [];
-      if (id.startsWith(pornhub.PREFIX)) {
-        streams = await providers.pornhub.getStreams(id);
-      } else if (id.startsWith(xnxx.PREFIX)) {
-        streams = await providers.xnxx.getStreams(id);
-      } else {
+      if (!id.startsWith(xnxx.PREFIX)) {
         return res.status(404).json({ streams: [] });
       }
+      const streams = await providers.xnxx.getStreams(id);
       res.setHeader("Cache-Control", "max-age=120, public");
       return res.json({ streams });
     } catch (err) {
