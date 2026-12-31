@@ -62,6 +62,7 @@ export function parseCatalog(html) {
 
     const poster = absolutizeUrl(
       img.attr("data-src") ||
+        img.attr("data-mediumthumb") ||
         img.attr("data-thumb_url") ||
         img.attr("data-mediabook") ||
         img.attr("src") ||
@@ -184,18 +185,23 @@ export function parseStreams(html) {
   return streams;
 }
 
+const PH_HEADERS = {
+  Cookie: "accessAgeDisclaimerPH=1; age_verified=1",
+  Referer: `${BASE_URL}/`,
+};
+
 export async function search({ query = "", skip = 0 } = {}) {
   const page = Math.floor((Number(skip) || 0) / 32) + 1;
-  const html = await fetchHtml(searchUrl(query, page));
+  const html = await fetchHtml(searchUrl(query, page), { headers: PH_HEADERS });
   return parseCatalog(html);
 }
 
 export async function getMeta(id) {
-  const html = await fetchHtml(videoUrlFromId(id));
+  const html = await fetchHtml(videoUrlFromId(id), { headers: PH_HEADERS });
   return parseMeta(html, id);
 }
 
 export async function getStreams(id) {
-  const html = await fetchHtml(videoUrlFromId(id));
+  const html = await fetchHtml(videoUrlFromId(id), { headers: PH_HEADERS });
   return parseStreams(html);
 }

@@ -10,7 +10,7 @@ const DEFAULT_HEADERS = {
  * Fetches a public HTML page with standard browser headers and timeout.
  * Does not attempt to bypass CAPTCHAs or anti-bot challenges.
  */
-export async function fetchHtml(url, { timeoutMs = 12000, headers = {} } = {}) {
+export async function fetchHtml(url, { timeoutMs = 6500, headers = {} } = {}) {
   const res = await fetch(url, {
     headers: { ...DEFAULT_HEADERS, ...headers },
     redirect: "follow",
@@ -24,8 +24,7 @@ export async function fetchHtml(url, { timeoutMs = 12000, headers = {} } = {}) {
   const html = await res.text();
   if (
     html.includes("cf-browser-verification") ||
-    html.includes("g-recaptcha") ||
-    html.includes("hcaptcha")
+    html.includes("<title>Just a moment...</title>")
   ) {
     throw new Error(`Blocked by bot verification on ${url}`);
   }
