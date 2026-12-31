@@ -1,0 +1,19 @@
+{
+  "name": "stremio-video-search-addon",
+  "version": "1.0.0",
+  "description": "Stremio addon for searching and streaming public videos from Pornhub and XNXX",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.0.1"
+  }
+}
